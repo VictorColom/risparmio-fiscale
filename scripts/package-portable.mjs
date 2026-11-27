@@ -1,0 +1,20 @@
+import fs from 'node:fs';import path from 'node:path';import {createRequire} from 'node:module';import {fileURLToPath} from 'node:url';
+const require=createRequire(import.meta.url);const {build}=require('esbuild');
+const source=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+const target=path.resolve(source,'..','RisparmioFiscale-Portable');
+if(process.platform!=='win32'||process.arch!=='x64')throw new Error('Creare il pacchetto con Node Windows x64.');
+if(!fs.existsSync(path.join(source,'out','index.html')))throw new Error('Eseguire npm run build prima di creare il pacchetto.');
+// Gli aggiornamenti sovrascrivono solo codice e runtime, mai la cartella data.
+fs.mkdirSync(path.join(target,'runtime'),{recursive:true});
+await build({entryPoints:[path.join(source,'server','index.ts')],outfile:path.join(target,'server.cjs'),bundle:true,platform:'node',target:'node22',format:'cjs',minify:false,legalComments:'linked'});
+fs.cpSync(path.join(source,'out'),path.join(target,'out'),{recursive:true});
+fs.copyFileSync(process.execPath,path.join(target,'runtime','node.exe'));
+fs.copyFileSync(path.join(source,'scripts','launcher.cjs'),path.join(target,'launcher.cjs'));
+fs.copyFileSync(path.join(source,'PORTABILE.md'),path.join(target,'LEGGIMI.md'));
+fs.mkdirSync(path.join(target,'licenses'),{recursive:true});
+const licenseFile=path.join(source,'licenses','NODE-LICENSE.txt');if(fs.existsSync(licenseFile))fs.copyFileSync(licenseFile,path.join(target,'licenses','NODE-LICENSE.txt'));
+fs.writeFileSync(path.join(target,'licenses','RUNTIME.txt'),`Node.js ${process.version} Windows x64, copiato dall'installazione locale.\nLicenza Node.js e componenti: https://github.com/nodejs/node/blob/v${process.versions.node}/LICENSE\nLa build include i commenti di licenza dei moduli in server.cjs.LEGAL.txt e negli asset out.\n`);
+fs.writeFileSync(path.join(target,'Avvia.cmd'),'@echo off\r\ncd /d "%~dp0"\r\n"%~dp0runtime\\node.exe" "%~dp0launcher.cjs" %*\r\nif errorlevel 1 pause\r\n');
+fs.writeFileSync(path.join(target,'Chiudi.cmd'),'@echo off\r\ncd /d "%~dp0"\r\n"%~dp0runtime\\node.exe" "%~dp0launcher.cjs" --stop\r\nif errorlevel 1 pause\r\n');
+fs.writeFileSync(path.join(target,'versione.json'),JSON.stringify({app:'RisparmioFiscale',version:'0.2.0',runtime:process.version,platform:'win32-x64',database:'SQLite',builtAt:new Date().toISOString()},null,2));
+console.log(`Pacchetto pronto: ${target}`);

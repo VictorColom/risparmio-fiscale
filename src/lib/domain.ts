@@ -1,0 +1,15 @@
+import { z } from 'zod';
+const amount=z.number().finite().min(0).max(1e12);
+export const balanceSchema=z.object({revenue:amount,profit:z.number().finite().min(-1e12).max(1e12),taxable:z.number().finite().min(-1e12).max(1e12),taxRate:z.number().min(0).max(100),smallAssets:amount,depreciation:amount,receivables:amount,existingFund:amount,currentProvision:amount,representation:amount,tfm:amount});
+export type Balance=z.infer<typeof balanceSchema>;
+export const companySchema=z.object({id:z.string().min(1),name:z.string().trim().min(2).max(120),vat:z.string().regex(/^\d{11}$/,'Inserire 11 cifre'),sector:z.string().max(100),region:z.string().max(100),year:z.number().int().min(2020).max(2040),balance:balanceSchema,updatedAt:z.string(),source:z.string().max(200)});
+export type Company=z.infer<typeof companySchema>;
+export const ruleIds=['assets','credits','representation','tfm'] as const;
+export type RuleId=typeof ruleIds[number];
+export const scenarioSchema=z.object({id:z.string(),name:z.string().min(1).max(100),companyId:z.string(),createdAt:z.string(),company:companySchema,selected:z.array(z.enum(ruleIds)),rulesVersion:z.string(),note:z.string().max(2000)});
+export type Scenario=z.infer<typeof scenarioSchema>;
+export const workspaceSchema=z.object({companies:z.array(companySchema).max(500),scenarios:z.array(scenarioSchema).max(3000)});
+export type Workspace=z.infer<typeof workspaceSchema>;
+export const labels:Record<keyof Balance,string>={revenue:'Ricavi',profit:'Risultato ante imposte',taxable:'Imponibile IRES iniziale',taxRate:'Aliquota IRES (%)',smallAssets:'Beni di modesto valore: costo ammissibile',depreciation:'Quota già dedotta su questi beni',receivables:'Crediti commerciali ammissibili',existingFund:'Fondo fiscale pregresso',currentProvision:'Svalutazione già dedotta nell’esercizio',representation:'Spese di rappresentanza già sostenute',tfm:'Quota TFM proposta dal professionista'};
+export const emptyBalance:Balance={revenue:0,profit:0,taxable:0,taxRate:24,smallAssets:0,depreciation:0,receivables:0,existingFund:0,currentProvision:0,representation:0,tfm:0};
+export const demoWorkspace:Workspace={companies:[{id:'alfa',name:'Alfa Tech S.r.l.',vat:'00000000001',sector:'Software e consulenza IT',region:'Lazio',year:2026,balance:{...emptyBalance,revenue:1200000,profit:180000,taxable:195000,smallAssets:4200,depreciation:840,receivables:400000,existingFund:8000,representation:6000,tfm:16000},updatedAt:'2026-11-16T09:30:00.000Z',source:'Dati dimostrativi'},{id:'verde',name:'Verde Studio S.r.l.',vat:'00000000002',sector:'Architettura e design',region:'Lombardia',year:2026,balance:{...emptyBalance,revenue:640000,profit:78000,taxable:82000,smallAssets:1600,depreciation:320,receivables:120000,existingFund:3000,representation:2500,tfm:6000},updatedAt:'2026-11-16T08:00:00.000Z',source:'Dati dimostrativi'}],scenarios:[]};

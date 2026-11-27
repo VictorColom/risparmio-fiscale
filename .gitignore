@@ -1,0 +1,12 @@
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+.env
+.env.local
+*.tar.gz
+*.log
+.openai/*.local.*
+data/
+server.cjs
+server.cjs.LEGAL.txt

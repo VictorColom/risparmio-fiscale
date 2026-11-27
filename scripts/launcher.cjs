@@ -1,0 +1,15 @@
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),{spawn}=require('node:child_process');
+const root=__dirname;const data=path.join(root,'data');fs.mkdirSync(data,{recursive:true});
+const stateFile=path.join(data,'runtime.json');const fingerprint=crypto.createHash('sha256').update(fs.realpathSync(root).toLowerCase()).digest('hex');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function state(){try{const value=JSON.parse(fs.readFileSync(stateFile,'utf8'));if(value.fingerprint!==fingerprint||!Number.isInteger(value.port)||value.port<1024||value.port>65535)return null;const response=await fetch(`http://127.0.0.1:${value.port}/api/health`,{signal:AbortSignal.timeout(1200)});const health=await response.json();return response.ok&&health.fingerprint===fingerprint&&health.app==='risparmio-fiscale-local'?value:null}catch{return null}}
+function openBrowser(port){const url=`http://127.0.0.1:${port}`;console.log(`Apri ${url}`);if(process.argv.includes('--no-browser'))return;spawn('cmd.exe',['/c','start','',url],{windowsHide:true,stdio:'ignore'}).unref()}
+async function main(){let current=await state();if(process.argv.includes('--stop')){if(!current){console.log('Il portale non è in esecuzione.');return}const response=await fetch(`http://127.0.0.1:${current.port}/api/shutdown`,{method:'POST',headers:{Origin:`http://127.0.0.1:${current.port}`,'X-RF-Control':current.token}});if(!response.ok)throw new Error('Arresto non riuscito');for(let i=0;i<30;i++){await sleep(200);if(!await state()){console.log('Portale chiuso. Ora puoi copiare la cartella.');return}}throw new Error('Arresto ancora in corso: attendi prima di copiare la cartella.')}
+if(current){openBrowser(current.port);return}
+const lock=path.join(data,'startup.lock');let acquired=false;
+try{try{const fd=fs.openSync(lock,'wx');fs.writeFileSync(fd,String(process.pid));fs.closeSync(fd);acquired=true}catch(e){if(e.code!=='EEXIST')throw e;const pid=Number(fs.readFileSync(lock,'utf8'));let alive=true;try{process.kill(pid,0)}catch{alive=false}if(!alive){fs.unlinkSync(lock);return main()}for(let i=0;i<60;i++){await sleep(250);current=await state();if(current){openBrowser(current.port);return}}throw new Error('Un avvio è già in corso. Riprova tra qualche secondo.')}
+const log=fs.openSync(path.join(data,'server.log'),'a');const child=spawn(path.join(root,'runtime','node.exe'),['--disable-warning=ExperimentalWarning',path.join(root,'server.cjs')],{cwd:root,env:{...process.env,RF_ROOT:root},windowsHide:true,detached:true,stdio:['ignore',log,log]});let failure;child.on('error',e=>failure=e);child.unref();fs.closeSync(log);
+for(let i=0;i<80;i++){if(failure)throw failure;await sleep(250);current=await state();if(current){openBrowser(current.port);return}}
+throw new Error('Impossibile avviare il portale. Consulta data\\server.log e verifica che la cartella sia scrivibile.');
+}finally{if(acquired)try{fs.unlinkSync(lock)}catch{}}}
+main().catch(e=>{console.error(e.message);process.exitCode=1});

@@ -1,0 +1,11 @@
+conto;descrizione;importo;categoria
+4001;Ricavi vendite;1200000;revenue
+RIS;Risultato ante imposte;180000;profit
+FISC;Imponibile riconciliato;195000;taxable
+102;Piccoli cespiti ammissibili;4200;smallAssets
+103;Quote dedotte;840;depreciation
+201;Crediti commerciali;400000;receivables
+202;Fondo fiscale pregresso;8000;existingFund
+203;Svalutazione dedotta;0;currentProvision
+501;Spese rappresentanza;6000;representation
+601;Quota TFM proposta;16000;tfm
